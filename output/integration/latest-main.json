@@ -1,6 +1,6 @@
 {
   "profile": "main",
-  "elapsed_s": 8.88,
+  "elapsed_s": 8.71,
   "passed": 27,
   "failed": 0,
   "checks": [
@@ -17,7 +17,7 @@
     {
       "name": "网页加入接口返回 created/worker",
       "ok": true,
-      "detail": "created=True pid=689"
+      "detail": "created=True pid=1509"
     },
     {
       "name": "第二台接手了 ≥16 个 w1 已领但未开算的行带",
@@ -97,7 +97,7 @@
     {
       "name": "全图齐套后任务发布",
       "ok": true,
-      "detail": "耗时 7.21s"
+      "detail": "耗时 7.3s"
     },
     {
       "name": "main 灰度 PNG 与单台整图逐像素一致",

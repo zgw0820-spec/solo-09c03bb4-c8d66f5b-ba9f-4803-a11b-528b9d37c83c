@@ -1,13 +1,13 @@
 {
   "profile": "isolated",
-  "elapsed_s": 17.62,
+  "elapsed_s": 11.95,
   "passed": 33,
   "failed": 0,
   "checks": [
     {
       "name": "网页加入接口返回 created/worker",
       "ok": true,
-      "detail": "created=True pid=820"
+      "detail": "created=True pid=1474"
     },
     {
       "name": "第二台接手了 ≥16 个 w1 已领但未开算的行带",
@@ -32,7 +32,7 @@
     {
       "name": "调速后第二台仍在逐行推进（1.6s 内推进 ≥3 输出行）",
       "ok": true,
-      "detail": "rows 0 -> 7 (delta=7)"
+      "detail": "rows 0 -> 9 (delta=9)"
     },
     {
       "name": "排空第一台返回 200 受理",
@@ -62,7 +62,7 @@
     {
       "name": "w1 日志包含排空退出记录",
       "ok": true,
-      "detail": "log=it-a-1796264263-w1.log"
+      "detail": "log=it-a-1796278864-w1.log"
     },
     {
       "name": "无接活方时排空第二台返回 409",
@@ -87,35 +87,35 @@
     {
       "name": "全图齐套后任务发布",
       "ok": true,
-      "detail": "耗时 9.57s"
+      "detail": "耗时 7.54s"
     },
     {
-      "name": "it-a-1796264263 灰度 PNG 与单台整图逐像素一致",
+      "name": "it-a-1796278864 灰度 PNG 与单台整图逐像素一致",
       "ok": true,
       "detail": "shape=(512, 512) 差异像素=0"
     },
     {
-      "name": "it-a-1796264263 彩色 PNG 与参考色带逐像素一致",
+      "name": "it-a-1796278864 彩色 PNG 与参考色带逐像素一致",
       "ok": true,
       "detail": "shape=(512, 512, 3) 差异像素=0"
     },
     {
-      "name": "it-a-1796264263 全部 64 个行带都有且仅有一次 band_started",
+      "name": "it-a-1796278864 全部 64 个行带都有且仅有一次 band_started",
       "ok": true,
       "detail": "started=64"
     },
     {
-      "name": "it-a-1796264263 全部 64 个行带都有且仅有一次 band_done",
+      "name": "it-a-1796278864 全部 64 个行带都有且仅有一次 band_done",
       "ok": true,
       "detail": "done=64"
     },
     {
-      "name": "it-a-1796264263 每个行带 start/done 归属同一工作器（无重复计算/错拼）",
+      "name": "it-a-1796278864 每个行带 start/done 归属同一工作器（无重复计算/错拼）",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "it-a-1796264263 行带范围无缝覆盖 [0,512) 且全部 done",
+      "name": "it-a-1796278864 行带范围无缝覆盖 [0,512) 且全部 done",
       "ok": true,
       "detail": ""
     },
@@ -137,35 +137,35 @@
     {
       "name": "场景B：单台分工最终发布",
       "ok": true,
-      "detail": "耗时 4.33s"
+      "detail": "耗时 1.58s"
     },
     {
-      "name": "it-b-1796264263 灰度 PNG 与单台整图逐像素一致",
+      "name": "it-b-1796278864 灰度 PNG 与单台整图逐像素一致",
       "ok": true,
       "detail": "shape=(512, 512) 差异像素=0"
     },
     {
-      "name": "it-b-1796264263 彩色 PNG 与参考色带逐像素一致",
+      "name": "it-b-1796278864 彩色 PNG 与参考色带逐像素一致",
       "ok": true,
       "detail": "shape=(512, 512, 3) 差异像素=0"
     },
     {
-      "name": "it-b-1796264263 全部 64 个行带都有且仅有一次 band_started",
+      "name": "it-b-1796278864 全部 64 个行带都有且仅有一次 band_started",
       "ok": true,
       "detail": "started=64"
     },
     {
-      "name": "it-b-1796264263 全部 64 个行带都有且仅有一次 band_done",
+      "name": "it-b-1796278864 全部 64 个行带都有且仅有一次 band_done",
       "ok": true,
       "detail": "done=64"
     },
     {
-      "name": "it-b-1796264263 每个行带 start/done 归属同一工作器（无重复计算/错拼）",
+      "name": "it-b-1796278864 每个行带 start/done 归属同一工作器（无重复计算/错拼）",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "it-b-1796264263 行带范围无缝覆盖 [0,512) 且全部 done",
+      "name": "it-b-1796278864 行带范围无缝覆盖 [0,512) 且全部 done",
       "ok": true,
       "detail": ""
     }

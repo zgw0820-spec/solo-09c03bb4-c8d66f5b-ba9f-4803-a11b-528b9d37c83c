@@ -298,6 +298,8 @@
     join_takeover: (e) => `🤝 中途接手：${e.new_worker} 从 ${e.donor} 接管 ${e.band_count} 个“已领未开算”行带 [#${(e.bands || []).join(", #")}]`,
     band_started: (e) => `▶ 行带 #${e.band}（输出行 ${e.row_start}–${e.row_end - 1}）由 ${e.worker} 开算`,
     band_done: (e) => `✓ 行带 #${e.band} 由 ${e.worker} 完成（${e.bytes} 字节，用时 ${e.elapsed_s}s）`,
+    band_result_duplicate: (e) => `↩ 行带 #${e.band} 收到 ${e.worker} 的重复回传（回执丢失后的重试），幂等确认、不重复计数`,
+    worker_rebalance: (e) => `🤝 再平衡：${e.new_worker} 接手 ${e.band_count} 个已领未开算行带 [#${(e.bands || []).join(", #")}]`,
     speed_changed: (e) => `工作器 ${e.worker} 行延迟调整为 ${e.delay_per_row_ms} ms/行`,
     drain_accepted: (e) => `⏏ 排空受理：${e.worker} 只算完手头行带 #${e.current_band ?? "-"}；${e.transfer_count} 个剩余行带 [#${(e.transferred || []).join(", #")}] 立即转给 ${e.target}`,
     drain_rejected: (e) => `⛔ 排空拒绝：${e.worker} 找不到可接活的另一台（${e.reason}），按原分工继续`,

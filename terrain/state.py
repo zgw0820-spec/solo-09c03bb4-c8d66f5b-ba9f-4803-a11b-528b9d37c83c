@@ -377,6 +377,24 @@ class Coordinator:
             moved = self._rebalance(job, worker_id)
             return w, True
 
+    def rebalance_to_worker(self, worker_id: str, job_id: str) -> list[Band]:
+        """外部工作器注册后主动申请接手：复用网页加入的再平衡逻辑。"""
+        with self.lock:
+            job = self.get_job(job_id)
+            w = self.workers.get(worker_id)
+            if w is None:
+                raise KeyError(worker_id)
+            moved = self._rebalance(job, worker_id)
+            if moved:
+                self._event(
+                    job,
+                    "worker_rebalance",
+                    new_worker=worker_id,
+                    band_count=len(moved),
+                    bands=[b.index for b in moved],
+                )
+            return moved
+
     def _rebalance(self, job: Job, new_worker_id: str) -> list[Band]:
         """把“已领取但未开算”的行带从积压最多的 donor 处改派给新工作器。"""
         claimed_by_owner: dict[str, list[Band]] = {}
@@ -481,6 +499,17 @@ class Coordinator:
         worker_id: str,
         raw: bytes,
     ) -> dict[str, Any]:
+        """接收行带结果。
+
+        幂等语义（应对“协调器已收下、回执丢失”的重试）：
+
+        * 行带首次提交且校验通过 → 入库、置 ``done``，必要时发布，返回
+          ``accepted=True, duplicate=False``；
+        * 行带已是 ``done`` 且由同一工作器提交**完全相同**的字节 → 不重复
+          计数、不重复发布，返回 ``duplicate=True``（同一行带只计一次完成）；
+        * 行带已 ``done`` 但字节不同，或行带不属于该工作器 → :class:`BandConflict`，
+          杜绝错拼/越权覆盖。
+        """
         with self.lock:
             job = self.get_job(job_id)
             if not (0 <= band_index < len(job.bands)):
@@ -491,14 +520,36 @@ class Coordinator:
                 raise KeyError(worker_id)
             if b.owner != worker_id:
                 raise BandConflict(f"行带 #{band_index} 属于 {b.owner}，{worker_id} 无权提交")
-            if b.state != RUNNING:
-                raise BandConflict(f"行带 #{band_index} 状态为 {b.state}，不能提交结果")
             expected = (b.row_end - b.row_start) * job.cfg.cols
             if len(raw) != expected:
                 raise ValueError(
                     f"行带 #{band_index} 数据长度 {len(raw)} != 期望 {expected}"
                     f"（{b.row_end - b.row_start} 行 × {job.cfg.cols} 列 uint8）"
                 )
+
+            # 回执丢失后的幂等重试：同一工作器、同一份字节，只确认不重复入账。
+            if b.state == DONE:
+                if b.data == raw:
+                    self._event(
+                        job,
+                        "band_result_duplicate",
+                        band=b.index,
+                        worker=worker_id,
+                        bytes=len(raw),
+                    )
+                    return {
+                        "accepted": True,
+                        "duplicate": True,
+                        "complete": job.published_at is not None
+                        or all(x.state == DONE for x in job.bands),
+                        "band": b.index,
+                    }
+                raise BandConflict(
+                    f"行带 #{band_index} 已完成且已有不同结果，拒绝覆盖（防止错拼）"
+                )
+            if b.state != RUNNING:
+                raise BandConflict(f"行带 #{band_index} 状态为 {b.state}，不能提交结果")
+
             b.data = raw
             b.state = DONE
             b.finished_at = time.time()
@@ -516,9 +567,25 @@ class Coordinator:
             )
 
             complete = all(x.state == DONE for x in job.bands)
-            if complete:
+            if complete and job.published_at is None:
                 self._publish(job)
-            return {"accepted": True, "complete": complete, "band": b.index}
+            return {
+                "accepted": True,
+                "duplicate": False,
+                "complete": complete,
+                "band": b.index,
+            }
+
+    def get_band_result(self, job_id: str, band_index: int) -> bytes:
+        """返回已完成行带的原始字节，供工作器在 409 后核对“是否已交付”。"""
+        with self.lock:
+            job = self.get_job(job_id)
+            if not (0 <= band_index < len(job.bands)):
+                raise IndexError(band_index)
+            b = job.bands[band_index]
+            if b.state != DONE or b.data is None:
+                raise BandConflict(f"行带 #{band_index} 状态为 {b.state}，尚无已入库结果")
+            return b.data
 
     # ----------------------------------------------------------------- drain
     def request_drain(self, worker_id: str) -> dict[str, Any]:
@@ -604,11 +671,23 @@ class Coordinator:
             w = self.workers.get(worker_id)
             if w is None:
                 raise KeyError(worker_id)
+            # 防御性兜底：仍有未交付行带（running/claimed）时不允许排空结束，
+            # 防止工作器带着未交结果退出导致整图永远无法齐套。
+            job = self.jobs.get(w.job_id) if w.job_id else None
+            if job is not None:
+                pending = [
+                    b.index for b in job.bands
+                    if b.owner == w.id and b.state in (CLAIMED, RUNNING)
+                ]
+                if pending:
+                    raise BandConflict(
+                        f"工作器 {worker_id} 仍有未交付行带 {pending}，不能完成排空；"
+                        "请先补交结果"
+                    )
             w.status = W_DRAINED
             w.drain_requested = True
             w.current_band = None
             w.last_seen = time.time()
-            job = self.jobs.get(w.job_id) if w.job_id else None
             self._event(job, "worker_drained", worker=worker_id)
             return w
 
@@ -642,6 +721,9 @@ class Coordinator:
 
     # ---------------------------------------------------------------- publish
     def _publish(self, job: Job) -> None:
+        # 幂等发布：哪怕上层有重复触发路径，成图也只拼装/发布一次。
+        if job.published_at is not None:
+            return
         arrs: list[np.ndarray] = []
         for b in job.bands:
             assert b.data is not None

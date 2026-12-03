@@ -348,6 +348,9 @@ def worker_drained(worker_id: str) -> dict[str, Any]:
         w = coordinator.report_drained(worker_id)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"工作器 {worker_id} 未注册")
+    except BandConflict as exc:
+        # 工作器仍有未交付行带：拒绝排空结束，工作器应继续补交。
+        raise HTTPException(status_code=409, detail=str(exc))
     return {"ok": True, "worker_id": w.id, "status": w.status}
 
 
@@ -358,6 +361,19 @@ def worker_stop(worker_id: str) -> dict[str, Any]:
     except KeyError:
         raise HTTPException(status_code=404, detail=f"工作器 {worker_id} 未注册")
     return {"ok": True, "worker_id": w.id, "status": w.status}
+
+
+@app.post("/api/workers/{worker_id}/rebalance")
+def worker_rebalance(worker_id: str, body: ClaimIn) -> dict[str, Any]:
+    """已注册的外部工作器申请接手其他工作器名下“已领未开算”的行带。"""
+    try:
+        moved = coordinator.rebalance_to_worker(worker_id, body.job_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"工作器 {worker_id} 未注册")
+    except JobNotFound:
+        raise HTTPException(status_code=404, detail=f"任务 {body.job_id} 不存在")
+    return {"ok": True, "worker_id": worker_id,
+            "moved": [b.index for b in moved], "count": len(moved)}
 
 
 @app.post("/api/workers/{worker_id}/claim-next")
@@ -407,3 +423,21 @@ def band_result(job_id: str, band_index: int, body: ResultIn) -> dict[str, Any]:
     except KeyError:
         raise HTTPException(status_code=404, detail="工作器未注册")
     return result
+
+
+@app.get("/api/bands/{job_id}/{band_index}/result")
+def band_result_fetch(job_id: str, band_index: int) -> Response:
+    """工作器在结果 POST 收到 409 后核对行带是否已被自己交付（回执丢失场景）。"""
+    try:
+        data = coordinator.get_band_result(job_id, band_index)
+    except JobNotFound:
+        raise HTTPException(status_code=404, detail=f"任务 {job_id} 不存在")
+    except IndexError:
+        raise HTTPException(status_code=404, detail=f"行带 #{band_index} 不存在")
+    except BandConflict as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store"},
+    )
